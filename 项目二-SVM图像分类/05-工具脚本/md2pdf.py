@@ -6,7 +6,9 @@ Edge 的 --print-to-pdf 对中文路径不友好，先写到纯英文临时名�
 用法（在 svm_project 目录下）：
     python md2pdf.py 报告.md 输出.pdf
 """
+import base64
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -48,7 +50,7 @@ h4 {
   margin: 12pt 0 6pt 0;
   page-break-after: avoid;
 }
-p { margin: 0 0 6pt 0; text-align: justify; text-indent: 2em; }
+p { margin: 0 0 6pt 0; text-align: left; text-indent: 2em; }
 p:has(img) { text-indent: 0; }
 strong { font-family: "Microsoft YaHei", "微软雅黑", sans-serif; font-weight: normal; }
 code {
@@ -81,9 +83,10 @@ th, td {
   vertical-align: top;
 }
 th { background: #eeeeee; font-family: "Microsoft YaHei", "微软雅黑", sans-serif; font-weight: normal; }
+img { max-width: 100%; max-height: 175mm; display: block; margin: 6pt auto; page-break-inside: avoid; break-before: avoid; break-after: avoid; }
 hr { border: none; border-top: 0.75pt solid #bbb; margin: 12pt 0; }
 ul, ol { margin: 4pt 0 8pt 0; padding-left: 22pt; }
-li { margin-bottom: 3pt; text-align: justify; }
+li { margin-bottom: 3pt; text-align: left; }
 a { color: #0645ad; text-decoration: none; }
 """
 
@@ -101,6 +104,30 @@ HTML = """<!DOCTYPE html>
 """
 
 
+def inline_images(html, base_dir):
+    """把 <img src="配图/x.png"> 换成 base64 data URI。
+
+    Edge 无头打印时，即使加了 --allow-file-access-from-files，file:// 下的相对
+    图片路径仍可能加载失败（表现是 PDF 里出现 14×16 的占位图）。内联进 HTML
+    就完全不依赖文件访问权限。
+    """
+    def repl(match):
+        src = match.group(1)
+        if src.startswith(("data:", "http://", "https://")):
+            return match.group(0)
+        path = (base_dir / src).resolve()
+        if not path.exists():
+            print("  图片缺失，保持原样：", src)
+            return match.group(0)
+        ext = path.suffix.lower().lstrip(".")
+        mime = "image/jpeg" if ext in ("jpg", "jpeg") else f"image/{ext}"
+        data = base64.b64encode(path.read_bytes()).decode("ascii")
+        print(f"  内联图片 {src}（{len(data) // 1024} KB base64）")
+        return f'src="data:{mime};base64,{data}"'
+
+    return re.sub(r'src="([^"]+)"', repl, html)
+
+
 def main():
     if len(sys.argv) < 3:
         raise SystemExit("用法：python md2pdf.py <输入.md> <输出.pdf>")
@@ -110,7 +137,7 @@ def main():
 
     text = src.read_text(encoding="utf-8")
     body = markdown.markdown(text, extensions=["tables", "fenced_code", "sane_lists"])
-    page = HTML.format(title=src.stem, css=CSS, body=body)
+    page = HTML.format(title=src.stem, css=CSS, body=inline_images(body, src.parent))
 
     tmp_html = dst.parent / "_md2pdf_tmp.html"
     tmp_pdf = dst.parent / "_md2pdf_tmp.pdf"
@@ -121,7 +148,7 @@ def main():
             old.unlink()
 
     result = subprocess.run([
-        EDGE, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+        EDGE, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", "--allow-file-access-from-files",
         f"--print-to-pdf={tmp_pdf}", tmp_html.as_uri(),
     ], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
 
