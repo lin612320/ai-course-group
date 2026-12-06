@@ -1,0 +1,12 @@
+﻿Task 2 自主策略提交包 · 流程自检记录
+命令: python -m unittest discover -s checks -v
+环境: conda svm_pro (Python 3.11.18, scikit-learn 1.9.1)
+
+test_changed_dataset_rejected ............ ok
+test_changed_selection_rejects_old_model . ok
+test_refit_uses_development_data_only .... ok
+test_task1_cannot_test ................... ok
+test_test_stage_never_fits ............... ok
+
+Ran 5 tests in 0.270s
+OK

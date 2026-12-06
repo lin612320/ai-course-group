@@ -1,0 +1,18 @@
+{
+  "python": "3.11.18",
+  "executable": "D:\\anaconda\\envs\\svm_pro\\python.exe",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "conda_env": "svm_pro",
+  "seed": 42,
+  "libraries": {
+    "numpy": "2.4.6",
+    "pandas": "3.1.1",
+    "scikit-learn": "1.9.1",
+    "scikit-image": "0.26.0",
+    "matplotlib": "3.11.2",
+    "joblib": "1.6.0",
+    "scipy": "1.17.1"
+  },
+  "timing": "wall time: data preparation (incl. augmentation) + model fitting"
+}
