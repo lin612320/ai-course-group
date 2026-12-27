@@ -27,3 +27,8 @@ class Config:
     weight_decay: float = 0.0
     use_class_weights: bool = False
     sampler_strategy: Optional[str] = None
+
+    # Refit/Test 流程：refit_from 指向已选模运行的输出目录（含 metrics.json），
+    # 普通训练/验证/测试流程保持 None 即可。
+    refit_from: Optional[str] = None
+    refit_epochs: Optional[int] = None  # None 表示沿用源运行的最佳轮次 best_epoch

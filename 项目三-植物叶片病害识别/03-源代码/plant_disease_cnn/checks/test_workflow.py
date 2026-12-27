@@ -14,8 +14,8 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from config import Config  # noqa: E402
-from data import build_dataloaders  # noqa: E402
-from main import run_experiment  # noqa: E402
+from data import build_dataloaders, build_refit_dataloaders  # noqa: E402
+from main import parse_args, run_experiment, run_refit  # noqa: E402
 from models import build_model  # noqa: E402
 from models.improved_cnn import ImprovedCNN  # noqa: E402
 from models.optimized_cnn import OptimizedCNN  # noqa: E402
@@ -40,6 +40,21 @@ class TestDataPipeline(unittest.TestCase):
         self.assertEqual(loaders["train_class_counts"], [345, 348, 341])
 
         images, labels = next(iter(loaders["train_loader"]))
+        self.assertEqual(tuple(images.shape), (32, 3, 128, 128))
+        self.assertEqual(tuple(labels.shape), (32,))
+
+    def test_refit_dataloaders_merge_train_and_val(self):
+        config = Config(data_dir=DATA_DIR, epochs=1, learning_rate=1e-3, seed=42)
+        loaders = build_refit_dataloaders(config)
+
+        self.assertEqual(loaders["classes"], ["angular_leaf_spot", "bean_rust", "healthy"])
+        self.assertEqual(loaders["train_size"], 1034)
+        self.assertEqual(loaders["val_size"], 133)
+        self.assertEqual(loaders["refit_size"], 1167)
+        self.assertEqual(loaders["test_size"], 128)
+        self.assertEqual(loaders["refit_class_counts"], [389, 393, 385])
+
+        images, labels = next(iter(loaders["refit_loader"]))
         self.assertEqual(tuple(images.shape), (32, 3, 128, 128))
         self.assertEqual(tuple(labels.shape), (32,))
 
@@ -123,6 +138,63 @@ class TestEndToEnd(unittest.TestCase):
             self.assertEqual(sum(map(sum, record["confusion_matrix"])), 128)
             self.assertGreaterEqual(record["test_accuracy"], 0.0)
             self.assertLessEqual(record["test_accuracy"], 1.0)
+
+    def test_refit_test_workflow(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source_dir = os.path.join(tmp, "selection")
+            refit_dir = os.path.join(tmp, "refit")
+            run_experiment(Config(
+                data_dir=DATA_DIR,
+                output_dir=source_dir,
+                epochs=1,
+                learning_rate=1e-3,
+                seed=42,
+                model_name="simple",
+                augmentation=False,
+            ))
+
+            record = run_refit(Config(
+                data_dir=DATA_DIR,
+                output_dir=refit_dir,
+                refit_from=source_dir,
+                refit_epochs=1,
+                device="cpu",
+            ))
+
+            for name in (
+                "history.csv", "predictions.csv", "history.png",
+                "confusion_matrix.png", "correct_examples.png",
+                "wrong_examples.png", "metrics.json", "model.pt",
+            ):
+                path = os.path.join(refit_dir, name)
+                self.assertTrue(os.path.isfile(path), name)
+                self.assertGreater(os.path.getsize(path), 0, name)
+
+            self.assertEqual(record["stage"], "refit")
+            self.assertEqual(record["refit_epochs"], 1)
+            self.assertEqual(record["refit_size"], 1167)
+            self.assertEqual(record["refit_class_counts"], [389, 393, 385])
+            self.assertEqual(record["test_size"], 128)
+            self.assertEqual(len(record["history"]), 1)
+            self.assertNotIn("val_loss", record["history"][0])
+            self.assertEqual(record["selection"]["output_dir"], os.path.normpath(source_dir))
+            self.assertEqual(sum(map(sum, record["confusion_matrix"])), 128)
+            self.assertGreaterEqual(record["test_accuracy"], 0.0)
+            self.assertLessEqual(record["test_accuracy"], 1.0)
+
+            with self.assertRaises(ValueError):
+                run_refit(Config(
+                    data_dir=DATA_DIR,
+                    output_dir=source_dir,
+                    refit_from=source_dir,
+                    refit_epochs=1,
+                ))
+
+    def test_refit_cli_defaults(self):
+        config = parse_args(["--refit-from", "outputs/demo", "--refit-epochs", "3"])
+        self.assertEqual(config.refit_from, "outputs/demo")
+        self.assertEqual(config.refit_epochs, 3)
+        self.assertEqual(config.output_dir, "outputs")
 
 
 if __name__ == "__main__":

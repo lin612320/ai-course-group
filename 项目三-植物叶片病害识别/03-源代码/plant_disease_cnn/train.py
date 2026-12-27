@@ -214,3 +214,52 @@ def fit(model, train_loader, val_loader, criterion, optimizer, scheduler, config
         "training_seconds": float(training_seconds),
         "parameters": count_parameters(model),
     }
+
+
+def refit_model(model, train_loader, criterion, optimizer, scheduler, config, device, epochs=None):
+    """Refit 阶段：固定超参数，在 train+val 上重训固定轮数，不再用验证集挑模型。
+    history 每轮保存 epoch、train_loss、train_accuracy、lr。
+    返回含 model、history、epochs、train_accuracy、train_loss、training_seconds、parameters 的字典。
+    """
+    total_epochs = config.epochs if epochs is None else epochs
+    if total_epochs is None or total_epochs <= 0:
+        raise ValueError(f"Refit 轮数必须为正整数，当前为 {total_epochs!r}")
+
+    start_time = time.perf_counter()
+    history = []
+    for epoch in range(1, total_epochs + 1):
+        train_metrics = train_one_epoch(model, train_loader, criterion, optimizer, device)
+        if scheduler is not None:
+            if isinstance(scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau):
+                scheduler.step(train_metrics["accuracy"])
+            else:
+                scheduler.step()
+        lr = optimizer.param_groups[0]["lr"]
+        row = {
+            "epoch": epoch,
+            "train_loss": train_metrics["loss"],
+            "train_accuracy": train_metrics["accuracy"],
+            "lr": lr,
+        }
+        history.append(row)
+        print(
+            f"Refit Epoch {epoch:02d}/{total_epochs:02d} | "
+            f"train loss {row['train_loss']:.4f} acc {row['train_accuracy']:.4f} | "
+            f"lr {lr:.2e}"
+        )
+
+    training_seconds = time.perf_counter() - start_time
+    last = history[-1]
+    print(
+        f"Refit 完成 {total_epochs} 轮，训练集准确率 {last['train_accuracy']:.4f}，"
+        f"参数量 {count_parameters(model):,}，训练耗时 {training_seconds:.2f} s"
+    )
+    return {
+        "model": model,
+        "history": history,
+        "epochs": int(total_epochs),
+        "train_accuracy": float(last["train_accuracy"]),
+        "train_loss": float(last["train_loss"]),
+        "training_seconds": float(training_seconds),
+        "parameters": count_parameters(model),
+    }

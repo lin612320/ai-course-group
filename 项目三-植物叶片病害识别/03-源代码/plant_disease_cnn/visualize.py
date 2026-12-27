@@ -41,6 +41,32 @@ def plot_history(history, output_path):
     plt.close(fig)
 
 
+def plot_refit_history(history, output_path):
+    """绘制 Refit 阶段（train+val 重训、无验证集）的训练 loss 与 accuracy 曲线。"""
+    epochs = [row["epoch"] for row in history]
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+
+    axes[0].plot(epochs, [row["train_loss"] for row in history], marker="o", label="Refit Train")
+    axes[0].set_title("Refit Loss Curve")
+    axes[0].set_xlabel("Epoch")
+    axes[0].set_ylabel("Cross-Entropy Loss")
+    axes[0].legend()
+    axes[0].grid(alpha=0.3)
+
+    axes[1].plot(epochs, [row["train_accuracy"] for row in history], marker="o", label="Refit Train")
+    axes[1].set_title("Refit Accuracy Curve")
+    axes[1].set_xlabel("Epoch")
+    axes[1].set_ylabel("Accuracy")
+    axes[1].set_ylim(0.0, 1.05)
+    axes[1].legend()
+    axes[1].grid(alpha=0.3)
+
+    fig.suptitle("Refit Training History (train + val)")
+    fig.tight_layout()
+    fig.savefig(output_path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
 def plot_confusion_matrix(matrix, class_names, output_path):
     """绘制混淆矩阵（原始计数，未归一化；真实为行、预测为列）。"""
     matrix = np.asarray(matrix)
