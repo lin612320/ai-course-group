@@ -1,6 +1,6 @@
 """实验设置。先填写训练轮次和学习率，扩展参数可保持默认值。"""
 from dataclasses import dataclass
-from typing import Optional
+from typing import List, Optional
 
 
 @dataclass
@@ -26,6 +26,7 @@ class Config:
     early_stopping_patience: Optional[int] = None
     weight_decay: float = 0.0
     use_class_weights: bool = False
+    class_weight_values: Optional[List[float]] = None  # 显式指定类别权重（按 classes 字母序）
     sampler_strategy: Optional[str] = None
 
     # Refit/Test 流程：refit_from 指向已选模运行的输出目录（含 metrics.json），

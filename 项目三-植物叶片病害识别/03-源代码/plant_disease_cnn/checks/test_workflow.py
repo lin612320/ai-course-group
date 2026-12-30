@@ -21,7 +21,7 @@ from models.improved_cnn import ImprovedCNN  # noqa: E402
 from models.optimized_cnn import OptimizedCNN  # noqa: E402
 from models.simple_cnn import SimpleCNN  # noqa: E402
 from test import compute_metrics  # noqa: E402
-from train import count_parameters  # noqa: E402
+from train import build_criterion, count_parameters  # noqa: E402
 from transforms import build_custom_transforms  # noqa: E402
 
 DATA_DIR = os.path.join(PROJECT_ROOT, "datasets", "beans")
@@ -195,6 +195,18 @@ class TestEndToEnd(unittest.TestCase):
         self.assertEqual(config.refit_from, "outputs/demo")
         self.assertEqual(config.refit_epochs, 3)
         self.assertEqual(config.output_dir, "outputs")
+
+    def test_custom_class_weight_values(self):
+        config = parse_args(["--class-weight-values", "1.0,1.3,1.0"])
+        self.assertEqual(config.class_weight_values, [1.0, 1.3, 1.0])
+        criterion = build_criterion(config, [345, 348, 341], torch.device("cpu"))
+        self.assertIsNotNone(criterion.weight)
+        self.assertAlmostEqual(float(criterion.weight.mean()), 1.0, places=5)
+        self.assertGreater(float(criterion.weight[1]), float(criterion.weight[0]))
+        with self.assertRaises(ValueError):
+            build_criterion(Config(class_weight_values=[1.0, 1.3]), [345, 348, 341], torch.device("cpu"))
+        with self.assertRaises(ValueError):
+            build_criterion(Config(class_weight_values=[1.0, 0.0, 1.0]), [345, 348, 341], torch.device("cpu"))
 
 
 if __name__ == "__main__":

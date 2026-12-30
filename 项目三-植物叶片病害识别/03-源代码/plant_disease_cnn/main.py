@@ -40,6 +40,10 @@ def parse_args(argv=None):
     parser.add_argument("--early-stop", type=int, default=None, help="早停耐心轮数")
     parser.add_argument("--weight-decay", type=float, default=None)
     parser.add_argument("--class-weights", action="store_true", default=None)
+    parser.add_argument(
+        "--class-weight-values", default=None,
+        help="显式指定类别权重（逗号分隔，按 classes 字母序，如 1.0,1.3,1.0）",
+    )
     parser.add_argument("--sampler", choices=["weighted", "oversample"], default=None)
     parser.add_argument("--no-batchnorm", action="store_true", help="ImprovedCNN 关闭 BatchNorm")
     parser.add_argument("--dropout", type=float, default=None)
@@ -70,6 +74,14 @@ def parse_args(argv=None):
         overrides["early_stopping_patience"] = args.early_stop
     if args.class_weights is not None:
         overrides["use_class_weights"] = True
+    if args.class_weight_values is not None:
+        try:
+            values = [float(x.strip()) for x in args.class_weight_values.split(",") if x.strip()]
+        except ValueError as exc:
+            raise ValueError(
+                f"--class-weight-values 需为逗号分隔的正数，当前为 {args.class_weight_values!r}"
+            ) from exc
+        overrides["class_weight_values"] = values
     if args.sampler is not None:
         overrides["sampler_strategy"] = args.sampler
     if args.no_batchnorm:
@@ -151,7 +163,10 @@ def _setting_name(config):
         parts.append(f"early_stop={config.early_stopping_patience}")
     if config.weight_decay:
         parts.append(f"wd={config.weight_decay}")
-    if config.use_class_weights:
+    if config.class_weight_values:
+        w_str = ",".join(f"{w:g}" for w in config.class_weight_values)
+        parts.append(f"class_weights={w_str}")
+    elif config.use_class_weights:
         parts.append("class_weights")
     if config.sampler_strategy:
         parts.append(f"sampler={config.sampler_strategy}")

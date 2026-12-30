@@ -37,7 +37,7 @@ datasets/beans/
 在 `plant_disease_cnn` 目录下运行：
 
 ```bash
-# 流程自检：数据管线、Refit 合并数据、三种网络、指标、绘图、端到端与 Refit/Test 流程，共 10 项
+# 流程自检：数据管线、Refit 合并数据、三种网络、类别权重、指标、绘图、端到端与 Refit/Test 流程，共 11 项
 python -m unittest discover -s checks -v
 
 # Task 1 基线：SimpleCNN + 交叉熵 + Adam，8 轮，seed 42
@@ -48,7 +48,8 @@ python main.py --output outputs/task1_baseline
 
 ```bash
 python main.py --model improved --aug --output outputs/task2_improved_aug
-python main.py --model optimized --aug-strategy leaf --scheduler plateau --early-stop 3 --output outputs/task3_strategy
+python main.py --model optimized --aug-strategy leaf --scheduler step --output outputs/task3_sched_step
+python main.py --model optimized --aug-strategy leaf --class-weight-values 1.0,1.3,1.0 --output outputs/task3_leaf_weighted_rust13
 python main.py --help   # 查看全部参数
 ```
 
@@ -84,13 +85,13 @@ python main.py --refit-from outputs/task2_improved_aug --output outputs/final_re
 | `transforms.py` | 参考变换 `train_tf/train_tf_aug/val_tf`；`build_transforms`；自拟增强 `build_custom_transforms`（`light` / `leaf` / `strong`） |
 | `models/simple_cnn.py` | Task 1 基线网络（约 212 万参数，其中全连接层 209 万） |
 | `models/improved_cnn.py` | Task 2 改进网络（BatchNorm + Dropout + 全局平均池化，约 9.4 万参数）；支持 `use_batchnorm` / `dropout` 消融开关，默认行为与参考实现一致 |
-| `models/optimized_cnn.py` | Task 3 轻量化网络（4 层卷积 + BN + 全局平均池化 + 线性层，约 8.0 万参数） |
-| `train.py` | 损失（可选类别权重）、优化器/调度器、`train_one_epoch`、`evaluate`、`fit`（按验证集保存最佳轮次，支持早停）、`refit_model`（固定轮数在合并训练集上重训） |
+| `models/optimized_cnn.py` | Task 3 轻量化网络（4 层卷积 16→32→64→112 + BN + 全局平均池化 + Dropout 0.2 + 线性层，88,995 参数） |
+| `train.py` | 损失（可选逆频数或显式 `--class-weight-values` 类别权重）、优化器/调度器、`train_one_epoch`、`evaluate`、`fit`（按验证集保存最佳轮次，支持早停）、`refit_model`（固定轮数在合并训练集上重训） |
 | `test.py` | `compute_metrics`（宏平均 P/R/F1、混淆矩阵、逐类指标）、`evaluate_test`（逐图预测记录） |
 | `visualize.py` | 训练曲线、Refit 训练曲线、混淆矩阵（原始计数，真实为行）、正确/错误样本图 |
 | `experiments.py` | `summarize_results` 汇总对比表；`custom_experiments` 预置 Task 2/3 对照组 |
 | `main.py` | 入口：设备与种子、训练/验证/测试、Refit/Test 流程，保存 8 件套结果；支持命令行覆盖 |
-| `checks/test_workflow.py` | 冒烟与回归自检（10 项，含 Refit/Test 端到端） |
+| `checks/test_workflow.py` | 冒烟与回归自检（11 项，含 Refit/Test 端到端与自定义类别权重校验） |
 
 ## 4. 输出文件
 

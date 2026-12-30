@@ -23,6 +23,22 @@ def count_parameters(model):
 
 def build_criterion(config, train_class_counts, device):
     """基线使用交叉熵，直接输入 logits。Task 3 可按实际类别顺序设计加权方案。"""
+    custom_weights = getattr(config, "class_weight_values", None)
+    if custom_weights is not None:
+        if len(custom_weights) != len(train_class_counts):
+            raise ValueError(
+                f"自定义类别权重长度 ({len(custom_weights)}) 与类别数 ({len(train_class_counts)}) 不一致"
+            )
+        weights = torch.tensor(custom_weights, dtype=torch.float32)
+        if (weights <= 0).any():
+            raise ValueError(f"自定义类别权重必须全为正数: {custom_weights}")
+        weights = weights / weights.mean()
+        print(
+            f"自定义类别权重（原始 {list(custom_weights)}，归一化后按 classes 顺序）: "
+            f"{weights.tolist()}"
+        )
+        return nn.CrossEntropyLoss(weight=weights.to(device))
+
     if not config.use_class_weights:
         return nn.CrossEntropyLoss()
 
