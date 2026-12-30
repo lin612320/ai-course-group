@@ -96,7 +96,7 @@ th, td {
   vertical-align: top;
 }
 th { background: #eeeeee; font-family: "Microsoft YaHei", "微软雅黑", sans-serif; font-weight: normal; }
-img { max-width: 100%; max-height: 132mm; display: block; margin: 4pt auto 6pt auto; page-break-inside: avoid; break-before: avoid; break-after: avoid; }
+img { max-width: 100%; max-height: 112mm; display: block; margin: 4pt auto 6pt auto; page-break-inside: avoid; break-before: avoid; break-after: avoid; }
 hr { border: none; border-top: 0.75pt solid #bbb; margin: 12pt 0; }
 ul, ol { margin: 4pt 0 8pt 0; padding-left: 22pt; }
 li { margin-bottom: 3pt; text-align: left; }

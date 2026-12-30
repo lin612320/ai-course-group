@@ -5,7 +5,7 @@
     G07-P03/
     ├── G07-P03-src/                # 源代码、运行说明、依赖、报告与分工源文件、原始配图、汇总脚本
     ├── G07-P03-contribution.xlsx   # 组内贡献表
-    ├── G07-P03-report.pdf          # 项目研究报告（内联全部 16 张配图）
+    ├── G07-P03-report.pdf          # 项目研究报告（内联全部 12 张配图）
     └── G07-P03-分工情况说明.pdf      # 分工情况说明
 
 未打包：datasets/（Beans 约 133 MB，按数据获取说明下载）、outputs/（27 组结果可由命令复现）、.venv/、缓存。
@@ -14,6 +14,7 @@
     python 05-工具脚本/build_submit.py
 """
 import os
+import re
 import shutil
 import sys
 import zipfile
@@ -67,7 +68,13 @@ def main():
         os.path.join(base, f"{NAME}-src", "plant_disease_cnn"),
         ignore=shutil.ignore_patterns(*EXCLUDE, "*.pyc", "*.pyo", "*.pt", "*.pth"),
     )
-    shutil.copytree(FIG_DIR, os.path.join(base, f"{NAME}-src", "配图"))
+    # 仅拷贝报告源文件实际引用的配图，与项目二保持一致
+    report_text = open("01-研究报告/G07-P03-研究报告.md", encoding="utf-8").read()
+    used_figs = sorted(set(re.findall(r"\(配图/([^)]+)\)", report_text)))
+    dst_fig_dir = os.path.join(base, f"{NAME}-src", "配图")
+    os.makedirs(dst_fig_dir, exist_ok=True)
+    for fname in used_figs:
+        shutil.copy2(os.path.join(FIG_DIR, fname), os.path.join(dst_fig_dir, fname))
     for src, rel in SRC_EXTRA:
         dst = os.path.join(STAGE, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
